@@ -36,7 +36,7 @@ DECLARE
     role_audit_id UUID;
     role_op_id UUID;
     v_user_id UUID;
-    pwd_hash VARCHAR(255) := '$2a$10$r5v6DY.D/SNo/SpfbErZheGpiol.FOraFSX3cm0rOes6Y46pesPY.';
+    pwd_hash VARCHAR(255) := '$2a$10$vI8aWBnW3fID.ZQ4/zo1G.q1lRps.9cGLcZEiGPEWiSDe.6C1qUeq';
 BEGIN
     SELECT id INTO dept_admin_id FROM departments WHERE code = 'DEPT-ADMIN';
     SELECT id INTO dept_ops_id FROM departments WHERE code = 'DEPT-OPS';

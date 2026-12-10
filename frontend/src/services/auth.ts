@@ -33,6 +33,12 @@ export interface AuthResponseData {
   user: AuthUserData;
 }
 
+export interface ChangePasswordPayload {
+  email?: string;
+  currentPassword: string;
+  newPassword: string;
+}
+
 export const authService = {
   login: async (credentials: LoginCredentials): Promise<AuthResponseData> => {
     const response = await axios.post(`${API_BASE}/login`, credentials);
@@ -77,6 +83,16 @@ export const authService = {
 
   checkHealth: async () => {
     const response = await axios.get(`${API_BASE}/health`);
+    return response.data;
+  },
+
+  updatePassword: async (payload: ChangePasswordPayload): Promise<{ status: string; message: string }> => {
+    const token = localStorage.getItem('auth_token');
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    const response = await axios.put(`${API_BASE}/update-password`, payload, { headers });
     return response.data;
   }
 };

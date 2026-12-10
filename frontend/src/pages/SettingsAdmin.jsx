@@ -1,18 +1,77 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { authService } from '../services/auth';
 import { MOCK_SYSTEM_HEALTH } from '../utils/mockData';
-import { Settings, Cpu, HardDrive, Database, ShieldCheck, Activity, Save, RefreshCw } from 'lucide-react';
+import { Settings, Cpu, HardDrive, Database, ShieldCheck, Activity, Save, RefreshCw, Key, Lock, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 
 export const SettingsAdmin = () => {
-  const { showToast } = useApp();
+  const { showToast, logAudit } = useApp();
 
   const [tesseractLang, setTesseractLang] = useState('eng+hin+fra');
   const [minConfidence, setMinConfidence] = useState(85);
   const [autoApproveScore, setAutoApproveScore] = useState(98);
 
+  // Change Password State
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
+  const [pwdLoading, setPwdLoading] = useState(false);
+  const [pwdError, setPwdError] = useState(null);
+  const [pwdSuccess, setPwdSuccess] = useState(false);
+
   const handleSaveSettings = (e) => {
     e.preventDefault();
     showToast('Platform & OCR Engine configuration saved', 'success');
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPwdError(null);
+    setPwdSuccess(false);
+
+    // Client-side validation
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPwdError('All fields are required');
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      setPwdError('New password must be at least 6 characters');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPwdError('New password and confirm password do not match');
+      return;
+    }
+
+    if (currentPassword === newPassword) {
+      setPwdError('New password must be different from the current password');
+      return;
+    }
+
+    setPwdLoading(true);
+    try {
+      await authService.updatePassword({
+        currentPassword,
+        newPassword
+      });
+      setPwdSuccess(true);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      showToast('Password updated successfully', 'success');
+      logAudit('Password Changed', 'User updated their account password');
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message || 'Failed to update password';
+      setPwdError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setPwdLoading(false);
+    }
   };
 
   return (
@@ -35,6 +94,133 @@ export const SettingsAdmin = () => {
           <span>Ping Services</span>
         </button>
       </div>
+
+      {/* Change Password Section */}
+      <form onSubmit={handleChangePassword} className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5">
+        <h3 className="font-bold text-sm text-slate-800 dark:text-white flex items-center space-x-2">
+          <Key className="w-4 h-4 text-amber-500" />
+          <span>Change Password</span>
+        </h3>
+
+        {/* Success Message */}
+        {pwdSuccess && (
+          <div className="flex items-center space-x-2 p-3 bg-emerald-950/40 border border-emerald-800/60 rounded-xl text-xs text-emerald-300">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+            <span>Your password has been updated successfully.</span>
+          </div>
+        )}
+
+        {/* Error Message */}
+        {pwdError && (
+          <div className="flex items-center space-x-2 p-3 bg-red-950/40 border border-red-800/60 rounded-xl text-xs text-red-300">
+            <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
+            <span>{pwdError}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {/* Current Password */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Current Password</label>
+            <div className="relative">
+              <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <input 
+                type={showCurrentPwd ? 'text' : 'password'}
+                value={currentPassword}
+                onChange={(e) => { setCurrentPassword(e.target.value); setPwdError(null); setPwdSuccess(false); }}
+                placeholder="Enter current password"
+                className="w-full pl-9 pr-9 py-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrentPwd(!showCurrentPwd)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                {showCurrentPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          {/* New Password */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">New Password</label>
+            <div className="relative">
+              <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <input 
+                type={showNewPwd ? 'text' : 'password'}
+                value={newPassword}
+                onChange={(e) => { setNewPassword(e.target.value); setPwdError(null); setPwdSuccess(false); }}
+                placeholder="Min 6 characters"
+                className="w-full pl-9 pr-9 py-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPwd(!showNewPwd)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                {showNewPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Confirm Password */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Confirm New Password</label>
+            <div className="relative">
+              <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <input 
+                type={showConfirmPwd ? 'text' : 'password'}
+                value={confirmPassword}
+                onChange={(e) => { setConfirmPassword(e.target.value); setPwdError(null); setPwdSuccess(false); }}
+                placeholder="Re-enter new password"
+                className={`w-full pl-9 pr-9 py-2.5 text-xs bg-slate-50 dark:bg-slate-800 border rounded-xl text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all ${
+                  confirmPassword && newPassword !== confirmPassword
+                    ? 'border-red-500 dark:border-red-500'
+                    : confirmPassword && newPassword === confirmPassword
+                      ? 'border-emerald-500 dark:border-emerald-500'
+                      : 'border-slate-200 dark:border-slate-700'
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirmPwd(!showConfirmPwd)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                {showConfirmPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            {confirmPassword && newPassword !== confirmPassword && (
+              <p className="text-[10px] text-red-400 mt-1">Passwords do not match</p>
+            )}
+            {confirmPassword && newPassword === confirmPassword && (
+              <p className="text-[10px] text-emerald-400 mt-1 flex items-center space-x-1">
+                <CheckCircle2 className="w-3 h-3" />
+                <span>Passwords match</span>
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex justify-end pt-4 border-t border-slate-100 dark:border-slate-800">
+          <button 
+            type="submit"
+            disabled={pwdLoading || !currentPassword || !newPassword || !confirmPassword}
+            className="px-5 py-2 text-xs font-semibold rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-md shadow-amber-600/30 flex items-center space-x-1.5 transition-all"
+          >
+            {pwdLoading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Updating...</span>
+              </>
+            ) : (
+              <>
+                <Key className="w-4 h-4" />
+                <span>Update Password</span>
+              </>
+            )}
+          </button>
+        </div>
+      </form>
 
       {/* Infrastructure Telemetry Grid */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">

@@ -30,7 +30,7 @@ public class AuthController {
         } catch (BadCredentialsException e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                     "status", "error",
-                    "message", "Invalid email/username or password"
+                    "message", e.getMessage() != null ? e.getMessage() : "Invalid email/username or password"
             ));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
@@ -81,6 +81,47 @@ public class AuthController {
         }
         UserDto userDto = authService.getCurrentUser(principal.getUsername());
         return ResponseEntity.ok(userDto);
+    }
+
+    @PutMapping("/update-password")
+    public ResponseEntity<?> updatePassword(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody ChangePasswordRequest request) {
+        String identifier = null;
+        if (principal != null) {
+            identifier = principal.getUsername();
+        } else if (request.getEmail() != null && !request.getEmail().isBlank()) {
+            identifier = request.getEmail().trim();
+        }
+
+        if (identifier == null || identifier.isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+                    "status", "error",
+                    "message", "Email or username is required"
+            ));
+        }
+
+        try {
+            authService.updatePassword(
+                    identifier,
+                    request.getCurrentPassword(),
+                    request.getNewPassword()
+            );
+            return ResponseEntity.ok(Map.of(
+                    "status", "success",
+                    "message", "Password updated successfully"
+            ));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+                    "status", "error",
+                    "message", e.getMessage()
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
+                    "status", "error",
+                    "message", "Failed to update password: " + e.getMessage()
+            ));
+        }
     }
 
     @GetMapping("/health")

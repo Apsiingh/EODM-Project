@@ -50,6 +50,7 @@ public class SecurityConfig {
                                 "/api/auth/register",
                                 "/api/auth/refresh",
                                 "/api/auth/health",
+                                "/api/auth/update-password",
                                 "/h2-console/**",
                                 "/error"
                         ).permitAll()

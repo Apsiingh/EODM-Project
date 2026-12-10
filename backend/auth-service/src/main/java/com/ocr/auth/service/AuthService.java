@@ -48,14 +48,18 @@ public class AuthService {
     public AuthResponse login(LoginRequest request) {
         String identifier = request.getIdentifier();
 
+        User user = userRepository.findByUsernameOrEmail(identifier, identifier)
+                .orElseThrow(() -> new org.springframework.security.authentication.BadCredentialsException("Email or username not found"));
+
+        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            throw new org.springframework.security.authentication.BadCredentialsException("Incorrect password");
+        }
+
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(identifier, request.getPassword())
         );
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
-
-        User user = userRepository.findByUsernameOrEmail(identifier, identifier)
-                .orElseThrow(() -> new RuntimeException("User not found after authentication"));
 
         List<String> roleNames = user.getRoles().stream()
                 .map(Role::getName)
@@ -148,6 +152,25 @@ public class AuthService {
         User user = userRepository.findByUsernameOrEmail(username, username)
                 .orElseThrow(() -> new RuntimeException("User not found: " + username));
         return toUserDto(user);
+    }
+
+    @Transactional
+    public void updatePassword(String username, String currentPassword, String newPassword) {
+        User user = userRepository.findByUsernameOrEmail(username, username)
+                .orElseThrow(() -> new IllegalArgumentException("Email or username not found: " + username));
+
+        // Verify the current password matches
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+            throw new IllegalArgumentException("Current password is incorrect");
+        }
+
+        // Ensure new password is different from current
+        if (passwordEncoder.matches(newPassword, user.getPasswordHash())) {
+            throw new IllegalArgumentException("New password must be different from the current password");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
     }
 
     private RefreshToken createRefreshToken(User user) {

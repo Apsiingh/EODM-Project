@@ -3,8 +3,30 @@ import { MOCK_DOCUMENTS, MOCK_NOTIFICATIONS, MOCK_USERS, MOCK_AUDIT_LOGS } from 
 
 const AppContext = createContext();
 
+// Valid page names for URL routing
+const VALID_PAGES = [
+  'login', 'dashboard', 'documents', 'upload', 'ocr-review',
+  'validation', 'workflow', 'erp', 'reports', 'audit',
+  'notifications', 'users', 'settings'
+];
+
+// Read initial page from URL path
+const getPageFromUrl = () => {
+  const path = window.location.pathname.replace(/^\/+|\/+$/g, ''); // trim slashes
+  if (path && VALID_PAGES.includes(path)) {
+    return path;
+  }
+  return null; // no valid page in URL
+};
+
 export const AppProvider = ({ children }) => {
-  const [activePage, setActivePage] = useState('dashboard');
+  const [activePage, setActivePage] = useState(() => {
+    const token = localStorage.getItem('auth_token');
+    if (!token) return 'login';
+    // Check URL for a valid page, otherwise default to dashboard
+    const urlPage = getPageFromUrl();
+    return urlPage && urlPage !== 'login' ? urlPage : 'dashboard';
+  });
   const [theme, setTheme] = useState('dark'); // 'dark' default for modern executive look
   const [authToken, setAuthToken] = useState(() => localStorage.getItem('auth_token') || null);
   const [currentUser, setCurrentUser] = useState(() => {
@@ -35,6 +57,34 @@ export const AppProvider = ({ children }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [toast, setToast] = useState(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+
+  // Sync URL with activePage
+  useEffect(() => {
+    const urlPath = activePage === 'dashboard' ? '/' : `/${activePage}`;
+    if (window.location.pathname !== urlPath) {
+      window.history.pushState({ page: activePage }, '', urlPath);
+    }
+  }, [activePage]);
+
+  // Handle browser back/forward navigation
+  useEffect(() => {
+    const handlePopState = (event) => {
+      if (event.state?.page && VALID_PAGES.includes(event.state.page)) {
+        setActivePage(event.state.page);
+      } else {
+        const urlPage = getPageFromUrl();
+        if (urlPage) {
+          setActivePage(urlPage);
+        } else {
+          // Root "/" means dashboard (if authenticated) or login
+          setActivePage(authToken ? 'dashboard' : 'login');
+        }
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [authToken]);
 
   // Authenticate user & sync state
   const loginUser = (authData) => {
