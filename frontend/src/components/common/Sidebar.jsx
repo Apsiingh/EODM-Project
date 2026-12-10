@@ -1,12 +1,13 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { canAccessPage } from '../../utils/rbac';
 import { 
   LayoutDashboard, FileText, ScanText, CheckSquare, GitPullRequest, 
   Database, BarChart3, ShieldCheck, Bell, Users, Settings, Upload, HardDrive
 } from 'lucide-react';
 
 export const Sidebar = () => {
-  const { activePage, setActivePage, isSidebarOpen, notifications } = useApp();
+  const { activePage, setActivePage, isSidebarOpen, notifications, currentRole } = useApp();
   const unreadNotifs = notifications.filter(n => !n.read).length;
 
   const navItems = [
@@ -44,7 +45,7 @@ export const Sidebar = () => {
         <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
           Main Menu
         </div>
-        {navItems.map((item) => {
+        {navItems.filter((item) => canAccessPage(currentRole, item.id)).map((item) => {
           const Icon = item.icon;
           const isActive = activePage === item.id;
           return (
