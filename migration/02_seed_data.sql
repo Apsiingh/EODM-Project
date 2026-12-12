@@ -14,6 +14,33 @@ INSERT INTO roles (name) VALUES
     ('ROLE_USER')
 ON CONFLICT (name) DO NOTHING;
 
+-- 1b. Insert Default Granular Permissions
+INSERT INTO permissions (name) VALUES
+    ('DOC_READ'),
+    ('DOC_UPLOAD'),
+    ('DOC_DELETE'),
+    ('OCR_REVIEW'),
+    ('VALIDATION_EXECUTE'),
+    ('WORKFLOW_APPROVE_MANAGER'),
+    ('WORKFLOW_APPROVE_FINANCE'),
+    ('ERP_SYNC'),
+    ('AUDIT_READ'),
+    ('USER_MANAGE'),
+    ('ROLE_MANAGE'),
+    ('SETTINGS_MANAGE')
+ON CONFLICT (name) DO NOTHING;
+
+-- 1c. Bind Permissions to Default Roles
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r, permissions p
+WHERE (r.name = 'ROLE_ADMIN')
+   OR (r.name = 'ROLE_MANAGER' AND p.name IN ('DOC_READ', 'DOC_UPLOAD', 'OCR_REVIEW', 'VALIDATION_EXECUTE', 'WORKFLOW_APPROVE_MANAGER', 'AUDIT_READ'))
+   OR (r.name = 'ROLE_FINANCE' AND p.name IN ('DOC_READ', 'VALIDATION_EXECUTE', 'WORKFLOW_APPROVE_FINANCE', 'ERP_SYNC', 'AUDIT_READ'))
+   OR (r.name = 'ROLE_AUDITOR' AND p.name IN ('DOC_READ', 'AUDIT_READ'))
+   OR (r.name = 'ROLE_OPERATOR' AND p.name IN ('DOC_READ', 'DOC_UPLOAD', 'OCR_REVIEW'))
+   OR (r.name = 'ROLE_USER' AND p.name IN ('DOC_READ', 'DOC_UPLOAD'))
+ON CONFLICT (role_id, permission_id) DO NOTHING;
+
 -- 2. Insert Default Departments
 INSERT INTO departments (name, code, description) VALUES
     ('Executive Administration', 'DEPT-ADMIN', 'Platform security and administrative governance'),
